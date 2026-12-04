@@ -14,7 +14,7 @@ Usage
 
 Download the latest pre-built application binary from [Releases](https://github.com/niw/HapticKey/releases) page. Note that these pre-built application binaries are not signed so you need to allow to execute it on Security & Privacy settings pane in System Preferences.
 
-Also, the application may ask a permission to use Accessibility, as like the other applications that are listening system events.
+HapticKey requires macOS 13 or later. The application may ask permission to monitor input, like other applications that listen for system events.
 
 Build
 -----

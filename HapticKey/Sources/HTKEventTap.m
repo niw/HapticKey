@@ -77,11 +77,13 @@ static CGEventRef EventTapCallback(CGEventTapProxy proxy, CGEventType type, CGEv
 
         CFMachPortRef const eventTap = CGEventTapCreate(kCGSessionEventTap, kCGTailAppendEventTap, kCGEventTapOptionListenOnly, eventMask, EventTapCallback, (__bridge void *)strongSelf);
         if (!eventTap) {
+            os_log_error(OS_LOG_DEFAULT, "Fail to create event tap.");
             return;
         }
 
         CFRunLoopSourceRef const runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0);
         if (!runLoopSource) {
+            os_log_error(OS_LOG_DEFAULT, "Fail to create event tap run loop source.");
             CFRelease(eventTap);
             return;
         }
@@ -97,7 +99,7 @@ static CGEventRef EventTapCallback(CGEventTapProxy proxy, CGEventType type, CGEv
         CGEventTapEnable(eventTap, false);
         os_log_info(OS_LOG_DEFAULT, "Event tap disabled: %p", eventTap);
 
-        CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, kCFRunLoopCommonModes);
+        CFRunLoopRemoveSource(CFRunLoopGetCurrent(), runLoopSource, kCFRunLoopCommonModes);
         CFRelease(runLoopSource);
 
         CFMachPortInvalidate(eventTap);
@@ -178,6 +180,11 @@ static CGEventRef EventTapCallback(CGEventTapProxy proxy, CGEventType type, CGEv
         return;
     }
 
+    if (!CGPreflightListenEventAccess()) {
+        os_log_error(OS_LOG_DEFAULT, "Input Monitoring permission is not granted.");
+        return;
+    }
+
     HTKEventTapLoop * const loop = [[HTKEventTapLoop alloc] init];
     loop.delegate = self;
     [loop startWithEventMask:self.eventMask];
@@ -228,6 +235,7 @@ static CGEventRef EventTapCallback(CGEventTapProxy proxy, CGEventType type, CGEv
     dispatch_async(dispatch_get_main_queue(), ^{
         typeof (self) const strongSelf = weakSelf;
         if (!strongSelf) {
+            CFRelease(eventRef);
             return;
         }
 

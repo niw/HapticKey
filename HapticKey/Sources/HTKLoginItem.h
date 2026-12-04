@@ -10,25 +10,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class HTKLoginItem;
-
-@protocol HTKLoginItemDelegate <NSObject>
-
-@optional
-- (void)loginItemDidChange:(HTKLoginItem *)loginItem;
-
-@end
-
 @interface HTKLoginItem : NSObject
 
-@property (nonatomic, copy, readonly) NSString *path;
-@property (nonatomic, weak, nullable) id<HTKLoginItemDelegate> delegate;
-@property (nonatomic, getter=isEnabled) BOOL enabled;
+@property (nonatomic, readonly, getter=isEnabled) BOOL enabled;
 
-+ (instancetype)new NS_UNAVAILABLE;
-- (instancetype)init NS_UNAVAILABLE;
-
-- (instancetype)initWithPath:(NSString *)path NS_DESIGNATED_INITIALIZER;
+- (BOOL)setEnabled:(BOOL)enabled error:(NSError * _Nullable * _Nullable)error;
 
 @end
 

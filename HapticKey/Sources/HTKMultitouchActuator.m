@@ -92,7 +92,7 @@ CF_EXPORT bool MTActuatorIsOpen(CFTypeRef actuatorRef);
             CFMutableDictionaryRef propertiesRef = NULL;
             const kern_return_t result = IORegistryEntryCreateCFProperties(service, &propertiesRef, CFAllocatorGetDefault(), 0);
             if (result != KERN_SUCCESS) {
-                IOObjectRetain(service);
+                IOObjectRelease(service);
                 continue;
             }
 
@@ -105,7 +105,7 @@ CF_EXPORT bool MTActuatorIsOpen(CFTypeRef actuatorRef);
             NSNumber * const mtBuildInProperty = (NSNumber *)properties[@"MT Built-In"];
             if (!(acutuationSupportedProperty.boolValue && mtBuildInProperty.boolValue)) {
                 os_log_info(OS_LOG_DEFAULT, "Found not applicable multitouch device: %{public}@", productProperty);
-                IOObjectRetain(service);
+                IOObjectRelease(service);
                 continue;
             }
 
@@ -114,7 +114,7 @@ CF_EXPORT bool MTActuatorIsOpen(CFTypeRef actuatorRef);
             const CFTypeRef actuatorRef = MTActuatorCreateFromDeviceID(multitouchDeviceMultitouchID);
             if (!actuatorRef) {
                 os_log_info(OS_LOG_DEFAULT, "Fail to MTActuatorCreateFromDeviceID: 0x%llx multitouich device: %{public}@", multitouchDeviceMultitouchID, productProperty);
-                IOObjectRetain(service);
+                IOObjectRelease(service);
                 continue;
             }
 
