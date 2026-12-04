@@ -51,7 +51,8 @@ NS_ASSUME_NONNULL_BEGIN
 {
     for (NSTouch * const touch in [event allTouches]) {
         NSTouchDevice * const touchDevice = touch.device;
-        if (!touch.resting && touchDevice.deviceType == NSTouchDeviceTypeTouchBar) {
+        const BOOL isTouchBarTouch = touch.type == NSTouchTypeDirect || touchDevice.deviceType == NSTouchDeviceTypeTouchBar;
+        if (!touch.resting && isTouchBarTouch) {
             switch (touch.phase) {
                 case NSTouchPhaseBegan:
                     [self _htk_main_didListenEvent:[[HTKEvent alloc] initWithPhase:HTKEventPhaseBegin]];

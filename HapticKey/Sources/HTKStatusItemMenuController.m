@@ -238,7 +238,7 @@ NS_ASSUME_NONNULL_BEGIN
     // At this moment `NSMenu` is still appearing and the main run loop is not in default mode.
     // If it is executing specific task such as presenting `NSAlert` with `runModel`,
     // AppKit seems begin in unexpected state and eventually crashes the app.
-    // This is happening when it is calling `-[SUUpdater checkForUpdates:]`, or `-[NSApplication terminate:]`.
+    // This is happening when it is checking for updates, or calling `-[NSApplication terminate:]`.
     // To workaround this behavior, simply perform the selector in later run loop in default mode.
     [self performSelectorOnMainThread:@selector(_htk_main_didSelectMenuItem:) withObject:sender waitUntilDone:NO];
 }

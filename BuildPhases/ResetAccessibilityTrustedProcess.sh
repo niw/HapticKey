@@ -2,4 +2,4 @@
 
 set -euo pipefail
 
-/usr/bin/tccutil reset Accessibility "${PRODUCT_BUNDLE_IDENTIFIER}" || true
+/usr/bin/tccutil reset ListenEvent "${PRODUCT_BUNDLE_IDENTIFIER}" || true

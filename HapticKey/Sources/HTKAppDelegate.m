@@ -57,9 +57,9 @@ static NSString * const kScreenFlashEnabledUserDefaultsKey = @"ScreenFlashEnable
 static const char kStatusItemVisibleKeyObservingTag;
 static NSString * const kStatusItemVisibleKeyPath = @"visible";
 
-@interface HTKAppDelegate () <NSApplicationDelegate, HTKLoginItemDelegate, HTKStatusItemMenuControllerDelegate>
+@interface HTKAppDelegate () <NSApplicationDelegate, HTKStatusItemMenuControllerDelegate>
 
-@property (nonatomic, readonly) SUUpdater *updater;
+@property (nonatomic, readonly) SPUStandardUpdaterController *updaterController;
 
 @property (nonatomic, getter=isFinishedLaunching) BOOL finishedLaunching;
 
@@ -88,7 +88,7 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
 - (instancetype)init
 {
     if (self = [super init]) {
-        _updater = [[SUUpdater alloc] init];
+        _updaterController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:YES updaterDelegate:nil userDriverDelegate:nil];
     }
     return self;
 }
@@ -107,11 +107,8 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
     if (_listeningEventType != listeningEventType) {
         _listeningEventType = listeningEventType;
 
-        if (_listeningEventType != HTKAppDelegateListeningEventTypeNone) {
-            CFDictionaryRef options = (__bridge CFDictionaryRef)@{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES};
-            if (!AXIsProcessTrustedWithOptions(options)) {
-                _listeningEventType = HTKAppDelegateListeningEventTypeNone;
-            }
+        if (_listeningEventType != HTKAppDelegateListeningEventTypeNone && !CGPreflightListenEventAccess()) {
+            CGRequestListenEventAccess();
         }
 
         [self _htk_main_updateStatusItem];
@@ -170,13 +167,13 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
 
 - (BOOL)isAutomaticallyCheckForUpdatesEnabled
 {
-    return self.updater.automaticallyChecksForUpdates;
+    return self.updaterController.updater.automaticallyChecksForUpdates;
 }
 
 - (void)setAutomaticallyCheckForUpdatesEnabled:(BOOL)automaticallyCheckForUpdatesEnabled
 {
-    if (self.updater.automaticallyChecksForUpdates != automaticallyCheckForUpdatesEnabled) {
-        self.updater.automaticallyChecksForUpdates = automaticallyCheckForUpdatesEnabled;
+    if (self.updaterController.updater.automaticallyChecksForUpdates != automaticallyCheckForUpdatesEnabled) {
+        self.updaterController.updater.automaticallyChecksForUpdates = automaticallyCheckForUpdatesEnabled;
 
         [self _htk_main_updateStatusItem];
     }
@@ -187,8 +184,13 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
     if (_loginItemEnabled != loginItemEnabled) {
         _loginItemEnabled = loginItemEnabled;
 
+        if (self.finishedLaunching && self.mainBundleLoginItem) {
+            if (![self.mainBundleLoginItem setEnabled:loginItemEnabled error:NULL]) {
+                _loginItemEnabled = self.mainBundleLoginItem.enabled;
+            }
+        }
+
         [self _htk_main_updateStatusItem];
-        [self _htk_main_updateMainBundleLoginItem];
     }
 }
 
@@ -338,15 +340,6 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
     self.hapticFeedback.screenFlashEnabled = self.screenFlashEnabled;
 }
 
-- (void)_htk_main_updateMainBundleLoginItem
-{
-    if (!self.finishedLaunching) {
-        return;
-    }
-
-    self.mainBundleLoginItem.enabled = self.loginItemEnabled;
-}
-
 - (void)_htk_main_updateStatusItemVisible
 {
     if (!self.finishedLaunching) {
@@ -384,7 +377,6 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
     [self _htk_main_updateUserDefaults];
     [self _htk_main_updateStatusItem];
     [self _htk_main_updateHapticFeedback];
-    [self _htk_main_updateMainBundleLoginItem];
 }
 
 - (void)_htk_main_loadUserDefaults
@@ -470,11 +462,7 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
 
 - (void)_htk_main_loadMainBundleLoginItem
 {
-    NSString * const mainBundlePath = [NSBundle mainBundle].bundlePath;
-    HTKLoginItem * const mainBundleLoginItem = [[HTKLoginItem alloc] initWithPath:mainBundlePath];
-    mainBundleLoginItem.delegate = self;
-    self.mainBundleLoginItem = mainBundleLoginItem;
-
+    self.mainBundleLoginItem = [[HTKLoginItem alloc] init];
     self.loginItemEnabled = self.mainBundleLoginItem.enabled;
 }
 
@@ -502,13 +490,6 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
         // Somehow, Key-Value observing calls observer method twice for the same change.
         self.statusBarIconVisible = self.statusItem.visible;
     }
-}
-
-// MARK: - HTKLoginItemDelegate
-
-- (void)loginItemDidChange:(HTKLoginItem *)loginItem
-{
-    self.loginItemEnabled = self.mainBundleLoginItem.enabled;
 }
 
 // MARK: - HTKStatusItemMenuControllerDelegate
@@ -554,14 +535,8 @@ static NSString * const kStatusItemVisibleKeyPath = @"visible";
     }
 
     switch (menuItem) {
-        case HTKStatusItemMenuControllerMenuItemCheckForUpdates: {
-            // `-[SUUpdater validateMenuItem:]` takes valid `NSMenuItem` and checks its `action`
-            // for the validation result.
-            NSMenuItem * const checkForUpdateMenuItem = [[NSMenuItem alloc] init];
-            checkForUpdateMenuItem.action = @selector(checkForUpdates:);
-            return [self.updater validateMenuItem:checkForUpdateMenuItem];
-            break;
-        }
+        case HTKStatusItemMenuControllerMenuItemCheckForUpdates:
+            return self.updaterController.updater.canCheckForUpdates;
         default:
             break;
     }
@@ -658,7 +633,7 @@ static NSDictionary * const AboutPanelOptions(void)
             break;
 
         case HTKStatusItemMenuControllerMenuItemCheckForUpdates:
-            [self.updater checkForUpdates:nil];
+            [self.updaterController checkForUpdates:nil];
             break;
         case HTKStatusItemMenuControllerMenuItemAutomaticallyCheckForUpdates:
             self.automaticallyCheckForUpdatesEnabled = !self.automaticallyCheckForUpdatesEnabled;
